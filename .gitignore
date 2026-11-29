@@ -15,3 +15,28 @@ __pycache__/
 
 # Large binary outputs (regeneratable)
 audit/test_arrays_for_scoring.npz
+
+# Editor settings
+.vscode/
+
+# Regeneratable audit outputs, logs and downloader state
+audit/retrieval/full/feasibility_peptides_*.csv
+audit/retrieval/*/checkpoints/
+audit/retrieval/pagination_test/
+audit/retrieval/full/progress.json
+audit/**/*.log
+audit/conflict_trace_examples.csv
+audit/label_trace_examples.csv
+audit/export_inventory.csv
+audit/field_missingness.csv
+audit/sample_export_rows.csv
+audit/metadata_inventory.json
+audit/rf_test_breakdown_by_length_source.csv
+audit/test_metrics_from_scores.csv
+audit/test_predictions.csv
+audit/split_assignments.csv
+audit/similarity_nearest_train.csv
+audit/retrieval/full/duplicate_assay_linkages.csv
+audit/retrieval/full/inconsistent_assay_payloads.csv
+audit/retrieval/full/peptide_link_issues.csv
+audit/retrieval/stage2/unresolved_queries.csv

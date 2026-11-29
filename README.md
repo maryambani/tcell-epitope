@@ -30,10 +30,6 @@ Predicting which peptides are associated with T-cell responses matters for vacci
 
 **What this is not yet:** a claim of a generalizable immunogenicity predictor across related peptides, studies, alleles, or experimental contexts.
 
-### Suggested portfolio framing
-
-> Benchmarking peptide-only prediction of curated T-cell assay outcomes: investigating generalization, dataset bias, and positional sequence signal.
-
 ---
 
 ### Environment setup
@@ -103,6 +99,18 @@ At threshold 0.5, RF positive-class **recall ≈ 0.24** (misses most labeled pos
 > On a stratified random holdout, random forest achieved the highest observed ROC-AUC (0.702) and average precision (0.571). RF AP is substantially above the prevalence baseline (0.297), so there is within-dataset ranking signal. These results do **not** establish generalization across related peptides, studies, or experimental contexts.
 
 The current test set has already been inspected (metrics, plots, threshold sweep). Treat results as **exploratory**. Do not treat a reshuffled random split as a fresh unconsulted test. Prefer development folds for future model / threshold / encoding choices.
+
+### Interpretation (notebook 05)
+
+The two models disagree about which positions matter. Logistic regression puts most of its weight at the end of the sequence (positions 11, 10, 9, and 2 rank highest by summed absolute coefficient), while the random forest spreads importance almost evenly across positions 1 to 8 and assigns positions 10 and 11 the least. The logistic regression ranking is hard to read as biology, because right-padding means position 11 is padding for every peptide shorter than an 11-mer, so weight there partly encodes peptide length rather than residue identity.
+
+Position 2 ranking third for logistic regression is consistent with P2 being a primary MHC class I anchor, and tryptophan appears repeatedly among the strongest positive coefficients while isoleucine, methionine, and leucine at position 11 are among the strongest negative ones. But the random forest does not reproduce an anchor-dominated pattern, and the anchor ablation in notebook 06 costs only 0.024 to 0.028 AUC on the 9-mer subset. Taken together, these suggest the models are not relying mainly on anchor positions, so the right reading is that the encoding is mixing length effects into positional signal rather than that TCR-contact signal has been cleanly isolated. Center-padding anchored on P2 and PΩ would be the next thing to test.
+
+![Logistic regression coefficients by position and amino acid](outputs/lr_coefficient_heatmap.png)
+
+![Random forest importance aggregated by position](outputs/rf_importance_aggregated.png)
+
+![Random forest importance by position and amino acid](outputs/rf_importance_heatmap.png)
 
 ### V2 observation recovery and task definition (in progress, no new model)
 
