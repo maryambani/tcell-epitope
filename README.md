@@ -64,7 +64,7 @@ These numbers are exploratory. I have already looked at this test set repeatedly
 
 The two models disagree about which positions matter, which turned out to be the most useful result in the project.
 
-Logistic regression puts most weight at the end of the sequence, with positions 11, 10, 9 and 2 ranking highest by summed absolute coefficient. The random forest spreads importance almost evenly over positions 1 to 8 and ranks 10 and 11 last.
+Logistic regression puts most weight at the end of the sequence, with positions 11, 10, 2 and 9 ranking highest by summed absolute coefficient. The random forest spreads importance almost evenly over positions 1 to 8 and ranks 10 and 11 last.
 
 The logistic regression ranking is hard to read as biology. Right-padding means position 11 is the padding token for every peptide shorter than an 11mer, so weight there is partly encoding length. Position 2 ranking third is consistent with P2 being a primary class I anchor, and tryptophan shows up repeatedly among the strongest positive coefficients, but the random forest does not reproduce an anchor-dominated pattern at all.
 
