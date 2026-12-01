@@ -52,7 +52,7 @@ Stratified random test set, n = 9,521, positive rate 0.297:
 |-------|----------|---------|-------------------|
 | Logistic regression | 0.596 | 0.634 | 0.423 |
 | Random forest | 0.753 | 0.702 | 0.571 |
-| CNN | 0.577 | 0.649 | 0.451 |
+| CNN | 0.597 | 0.652 | 0.464 |
 
 Random forest ranks best, with average precision 1.9 times the prevalence baseline, so there is real within-dataset ranking signal. It is not the best model at every operating point: at threshold 0.5 it has high positive precision (0.78) but recall of 0.24, so it misses three quarters of the labeled positives, while the CNN has better recall and F1 there. Random forest train accuracy is 1.0, which needs regularisation work.
 
@@ -68,7 +68,7 @@ Logistic regression puts most weight at the end of the sequence, with positions 
 
 The logistic regression ranking is hard to read as biology. Right-padding means position 11 is the padding token for every peptide shorter than an 11mer, so weight there is partly encoding length. Position 2 ranking third is consistent with P2 being a primary class I anchor, and tryptophan shows up repeatedly among the strongest positive coefficients, but the random forest does not reproduce an anchor-dominated pattern at all.
 
-The anchor ablation in notebook 06 fits this. Masking P2 and the final residue on the 9mer subset costs 0.024 to 0.028 AUC across all three models, so most of the predictive signal survives removing the anchors. My reading is that the encoding is mixing length effects into positional signal rather than that I have isolated TCR-contact signal. Centre-padding anchored on P2 and the C-terminal residue is the next thing to try.
+The anchor ablation in notebook 06 fits this. Masking P2 and the final residue on the 9mer subset costs 0.024 AUC for logistic regression and 0.028 for the random forest, so most of the predictive signal survives removing the anchors. The CNN drops only 0.014, but see the reproducibility note below before reading much into that difference. My reading is that the encoding is mixing length effects into positional signal rather than that I have isolated TCR-contact signal. Centre-padding anchored on P2 and the C-terminal residue is the next thing to try.
 
 The ablation still needs control masks on equal numbers of non-anchor positions, so I can tell whether masking the anchors costs more than masking any two positions. Until then it shows information removal, not mechanism.
 
@@ -99,6 +99,8 @@ The V1 label definition and the V1 evaluation design are the two real problems, 
 - The encoding needs right-padding compared against terminally aligned padding, with metrics broken out by length.
 - The random forest needs regularisation, weighting and calibration tuned on validation folds. Impurity importances are a training diagnostic; validation permutation importance over whole position blocks would be better.
 - The anchor ablation needs the control masks described above, plus a length-only baseline.
+
+The CNN is not reproducible run to run. `tf.random.set_seed` is called, but re-executing the notebooks moves its test AUC by about 0.003 and its anchor-ablation delta from 0.024 to 0.014, while logistic regression and random forest reproduce to four decimals. TensorFlow needs more than a seed for determinism, and until I pin it the CNN numbers should be read as one draw rather than a fixed result. Any comparison that turns on a difference smaller than about 0.01 AUC is not safe to make with the CNN.
 
 A transformer is not the priority. The encoding and the label are.
 
