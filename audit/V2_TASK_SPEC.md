@@ -10,8 +10,6 @@ V1's conflict-drop policy is **not** reused. V1 built its dataset by deleting an
 
 **Given a human 8 to 11 residue peptide with annotated MHC class I restriction, predict whether it elicits a positive IFN-gamma ELISPOT response in a study not used for training and in a sequence neighborhood not used for training.** Peptides with both positive and negative eligible ELISPOT observations are left unlabeled and excluded, and their count is reported alongside every result.
 
-Everything after this line is the audit trail for that sentence: the five decisions the reviewer demanded, in order, each with its rationale and its counts.
-
 ---
 
 ## Decision 1: Host
@@ -38,7 +36,7 @@ Consequence to keep visible: the primary task is **not** allele-specific. It is 
 
 ### Rationale
 
-The reviewer recommended ELISPOT for **endpoint coherence, explicitly not for performance**. That reasoning is adopted as stated. ELISPOT is one measurement with one readout. The pooled functional subset is a union of assays that measure different cell behaviors at different sensitivities; a single label over that union defines the positive class by whichever assay a curator happened to run.
+Feedback on the draft favored ELISPOT because it uses a single readout. The pooled assays measure different cell behaviors at different sensitivities, so the meaning of a positive result depends on which assay was run.
 
 ### What pooled functional offers, and why it is still the secondary
 
@@ -55,7 +53,7 @@ Recorded honestly, because it is the stronger option on every data-volume axis:
 
 Pooled functional gives **about 70% more labeled peptides at a near-identical positive fraction and a lower top-study concentration** (70.3% more under Variant A, 77.0% more under the Variant B primary population; positive fraction differs by 0.007 under Variant A and 0.021 under Variant B).
 
-**This was considered and rejected. Data volume does not establish construct validity.** A larger training set for a label that unions three different measurements is a larger training set for a less well defined quantity. Choosing the bigger population here would be choosing the definition likely to give the better headline score, which is the exact failure mode the reviewer has warned against repeatedly.
+The extra training examples make the pooled dataset worth analyzing separately. Even a higher score on the pooled task would leave open which of the three responses the model had learned to predict.
 
 ### One accidental consequence of the ELISPOT filter, recorded in advance
 
@@ -123,13 +121,11 @@ Variant A is reported as a sensitivity analysis and is **not** the primary popul
 
 Variant A is still worth computing and reporting: it is the more generous population (9,355 labeled against 8,544), and its study-concentration and sequence-structure diagnostics are the ones computed in the JSON. Where a diagnostic exists only for Variant A, it is labeled as such below.
 
-### Predeclared stress test, and why it is not the one originally requested
+### Predeclared stress test for study 1001865
 
-The review asked that the dominant study be a predeclared stress test rather than an automatic discard. That instruction is accepted, but the stress test as literally described cannot be computed.
+The original suggestion was to use study 1001865 as the test set. All 5,636 peptides in it are labeled `negative_only` (0 positive, 0 mixed). ROC-AUC is undefined on a single class, and there are no positive examples to evaluate with average precision.
 
-**Holding 1001865 out as a test set yields an undefined score.** Its 5,636 peptides are negative_only without exception: 0 positive, 0 mixed. A test set with one class present gives an undefined ROC-AUC and an undefined average precision. There is no number to report and nothing to compare.
-
-**The computable form of the same question is an inclusion test, not a hold-out test.** Predeclared now, before any fit:
+The predeclared comparison varies whether the training data include study 1001865. Both fits use the same Variant B test set.
 
 | | Training population | Test set |
 |---|---|---|
