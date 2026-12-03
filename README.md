@@ -30,6 +30,8 @@ The dataset will be created from two complementary datasets: IEDB ([Immune Epito
 
 #### Results
 
+The random forest had the highest ROC-AUC (0.702) on the held-out peptides. [Notebook 05](notebooks/05_interpretation.ipynb) compares the features used by logistic regression and the random forest. [Notebook 06](notebooks/06_anchor_ablation.ipynb) measures how the scores change when two peptide positions are masked.
+
 #### References
 
 [1] Cano RLE, Lopera HDE. Introduction to T and B lymphocytes. In: Anaya JM, Shoenfeld Y, Rojas-Villarraga A, et al., editors. Autoimmunity: From Bench to Bedside [Internet]. Bogota (Colombia): El Rosario University Press; 2013 Jul 18. Chapter 5. Available from: https://www.ncbi.nlm.nih.gov/books/NBK459471/
