@@ -1,38 +1,22 @@
-## T-Cell Epitope Immunogenicity Classifier
+# T-Cell Epitope Immunogenicity Classifier
 
-Personal learning / research-portfolio project: **benchmarking peptide-only prediction of curated T-cell assay outcomes**, and investigating what sequence-only models learn under a simple encoding.
+A personal project: can you predict T-cell assay outcomes from peptide sequence alone, and if a model does find signal, what is it actually keying on? I started this to learn an ML pipeline end to end on data I understand from my biochemistry background. It is a learning project, not a tool anyone should use.
 
-### Prediction target (operational definition)
+## What is being predicted
 
-This project predicts **curated positive versus negative T-cell assay outcomes from peptide sequence**.
+The label is a curated positive or negative T-cell assay outcome, taken from IEDB and CEDAR exports. That is narrower than immunogenicity. A database negative means no response was detected under one set of experimental conditions, not that the peptide can never provoke one in another host, HLA background or assay. I also drop the HLA allele, so nothing here separates MHC presentation from TCR recognition.
 
-A database “negative” means **no detected response under particular experimental conditions**. It is **not** proof that the peptide can never elicit a response in another host, HLA context, or assay. Positive labels come from MHC-dependent experimental contexts, but omitting HLA does **not** control for HLA-associated bias or isolate TCR-recognition signal.
+I kept the name because it is what the field calls the task, but the operational target is the assay outcome.
 
-You can still call this *peptide immunogenicity prediction*, with that definition in mind.
+## Biological background
 
-### Biological background
+T cells recognise infected or abnormal cells when their receptors bind a short peptide displayed on the cell surface by an MHC molecule. Peptide-MHC binding is an early step and is not sufficient for a response on its own [1]. Knowing which peptides provoke T-cell responses matters for vaccine design, autoimmunity, drug safety and neoantigen discovery [2].
 
-T cells recognize infected or abnormal cells when their receptors bind a small peptide presented on the cell surface by MHC molecules. Peptide–MHC recognition is an early step toward an immune response, but it is not sufficient on its own. [1]
+## Setup
 
-Predicting which peptides are associated with T-cell responses matters for vaccine design, autoimmunity research, drug safety, and neoantigen discovery. [2]
+Binary classification from sequence only, no allele. I keep 8 to 11mers, the typical MHC class I range [3], right-pad to 11 and one-hot encode to 231 features. Three models in increasing complexity: logistic regression as a linear baseline, a random forest, and a small 1D CNN. All use balanced class weights, which for Keras means a dict computed from the training labels rather than the sklearn string.
 
-### Scope
-
-| Item | Choice |
-|------|--------|
-| Task | Supervised binary classification |
-| Input | Peptide sequence only (no explicit MHC allele) |
-| Length filter | 8–11 amino acids (typical MHC class I range) [3] |
-| Models | Logistic regression, random forest, small 1D CNN |
-| Current evaluation | Stratified random holdout (exploratory) |
-
-**What this is:** an end-to-end prototype plus analysis of ranking signal, class imbalance, positional encoding, and planned biological ablations.
-
-**What this is not yet:** a claim of a generalizable immunogenicity predictor across related peptides, studies, alleles, or experimental contexts.
-
----
-
-### Environment setup
+Evaluation so far is a stratified random holdout, which is the weak point and the reason for the V2 work below.
 
 ```bash
 python3 -m venv venv
@@ -40,71 +24,53 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Use the project `venv` kernel for notebooks (Python 3.11).
+Notebooks run on the project venv kernel, Python 3.11. Run `src/fix_headers.py`, then `prepare_data.py`, then `clean_data.py`, then notebooks 01 through 06.
 
-### Data sources
+## Data
 
-- [IEDB](https://www.iedb.org/): T-cell epitope exports (positive and negative files)
-- [CEDAR](https://cedar.iedb.org): cancer epitope exports (positive and negative files)
+T-cell assay exports from [IEDB](https://www.iedb.org/) and [CEDAR](https://cedar.iedb.org), positives and negatives as separate files, pulled 2025-11-03. The modeling table keeps only peptide, source and label. Host species, allele and assay subtype are not carried through yet.
 
-Exports were prepared as T-cell assay–oriented files (`*_tcell_pos_*` / `*_tcell_neg_*`). The modeling table currently retains only `peptide`, `source`, and `label`. Host species, HLA allele, and assay subtype are **not** carried into training features yet (documented limitation).
-
-### Data preparation
-
-1. `src/fix_headers.py`: merge two-row IEDB/CEDAR headers  
-2. `src/prepare_data.py`: combine four exports into `data/processed/combined_raw.csv`  
-3. `src/clean_data.py`: drop invalid amino-acid characters; **drop peptides with conflicting 0/1 labels**; deduplicate
-
-**Attrition (from EDA / cleaning, notebook 01 + `clean_data.py`):**
+Cleaning drops non-standard amino acid characters, then deduplicates. Where the same peptide appears with both labels I drop it rather than majority-voting, because a majority vote across incompatible experimental contexts is not a label. That cost a lot of data:
 
 | Step | Count |
 |------|------:|
 | Raw combined rows | 308,790 |
-| Invalid / non-standard sequences removed | 2,359 |
-| Unique peptides in both pos and neg lists (any AA) | 26,504 |
-| Valid-AA peptides dropped as conflicts | 26,204 |
-| Rows removed at conflict stage | 63,301 |
-| Remaining duplicates collapsed | (see cleaning log) |
+| Invalid sequences removed | 2,359 |
+| Peptides appearing in both lists | 26,504 |
+| Rows removed at the conflict stage | 63,301 |
 | Cleaned unique peptides | ~199,860 |
-| Class ratio (neg:pos) after cleaning | ~2.49:1 |
+| After the 8 to 11mer filter | ~47,602 |
+| Negative to positive ratio | ~2.49:1 |
 
-**Conflict policy:** if the same peptide appears with both labels, it is dropped rather than majority-voted. That makes a cleaner binary benchmark, but the same sequence can genuinely differ across experimental contexts. Assay-level provenance should be preserved in future work even if the modeling table stays one row per peptide.
+Dropping conflicts makes a cleaner benchmark, but it throws away the peptides whose behaviour depends on context, which are arguably the interesting ones. V2 keeps assay-level provenance instead.
 
-**Length filter (notebook 02):** keep 8–11mers only (~47.6k sequences after filtering), right-pad to length 11, one-hot encode to 231 features (11 × 21), stratified 80/20 split.
+## Results
 
-### Modeling
-
-All models use `class_weight='balanced'` (sklearn string; for Keras this is converted to a class→weight dict from **training** labels only).
-
-| Model | Notes |
-|-------|--------|
-| Logistic regression | Linear baseline; interpretable coefficients |
-| Random forest | 100 trees; captures nonlinear interactions; can overfit |
-| 1D CNN | Input shaped `(11, 21)`; Conv1D → GlobalMaxPooling → Dense |
-
-### Evaluation (notebook 04): exploratory holdout
-
-On the stratified random test set (n = 9,521; positive rate ≈ 0.297):
+Stratified random test set, n = 9,521, positive rate 0.297:
 
 | Model | Accuracy | ROC-AUC | Average precision |
 |-------|----------|---------|-------------------|
-| Logistic Regression | 0.596 | 0.634 | 0.423 |
-| Random Forest | 0.753 | **0.702** | **0.571** |
-| CNN | 0.577 | 0.649 | 0.451 |
+| Logistic regression | 0.596 | 0.634 | 0.423 |
+| Random forest | 0.753 | 0.702 | 0.571 |
+| CNN | 0.597 | 0.652 | 0.464 |
 
-At threshold 0.5, RF positive-class **recall ≈ 0.24** (misses most labeled positives) despite high positive precision. CNN has higher positive recall/F1 at that threshold.
+Random forest ranks best, with average precision 1.9 times the prevalence baseline, so there is real within-dataset ranking signal. It is not the best model at every operating point: at threshold 0.5 it has high positive precision (0.78) but recall of 0.24, so it misses three quarters of the labeled positives, while the CNN has better recall and F1 there. Random forest train accuracy is 1.0, which needs regularisation work.
 
-**How to read these numbers**
+The CNN not beating logistic regression by much is unsurprising on a positional one-hot encoding of an 11-residue window. There is not much for convolutions to find that the linear model cannot.
 
-> On a stratified random holdout, random forest achieved the highest observed ROC-AUC (0.702) and average precision (0.571). RF AP is substantially above the prevalence baseline (0.297), so there is within-dataset ranking signal. These results do **not** establish generalization across related peptides, studies, or experimental contexts.
+These numbers are exploratory. I have already looked at this test set repeatedly, including a threshold sweep, so it is no longer an untouched holdout and reshuffling the split would not make it one. Future model and encoding choices should go through development folds.
 
-The current test set has already been inspected (metrics, plots, threshold sweep). Treat results as **exploratory**. Do not treat a reshuffled random split as a fresh unconsulted test. Prefer development folds for future model / threshold / encoding choices.
+## What the models learned
 
-### Interpretation (notebook 05)
+The two models disagree about which positions matter, which turned out to be the most useful result in the project.
 
-The two models disagree about which positions matter. Logistic regression puts most of its weight at the end of the sequence (positions 11, 10, 9, and 2 rank highest by summed absolute coefficient), while the random forest spreads importance almost evenly across positions 1 to 8 and assigns positions 10 and 11 the least. The logistic regression ranking is hard to read as biology, because right-padding means position 11 is padding for every peptide shorter than an 11-mer, so weight there partly encodes peptide length rather than residue identity.
+Logistic regression puts most weight at the end of the sequence, with positions 11, 10, 2 and 9 ranking highest by summed absolute coefficient. The random forest spreads importance almost evenly over positions 1 to 8 and ranks 10 and 11 last.
 
-Position 2 ranking third for logistic regression is consistent with P2 being a primary MHC class I anchor, and tryptophan appears repeatedly among the strongest positive coefficients while isoleucine, methionine, and leucine at position 11 are among the strongest negative ones. But the random forest does not reproduce an anchor-dominated pattern, and the anchor ablation in notebook 06 costs only 0.024 to 0.028 AUC on the 9-mer subset. Taken together, these suggest the models are not relying mainly on anchor positions, so the right reading is that the encoding is mixing length effects into positional signal rather than that TCR-contact signal has been cleanly isolated. Center-padding anchored on P2 and PΩ would be the next thing to test.
+The logistic regression ranking is hard to read as biology. Right-padding means position 11 is the padding token for every peptide shorter than an 11mer, so weight there is partly encoding length. Position 2 ranking third is consistent with P2 being a primary class I anchor, and tryptophan shows up repeatedly among the strongest positive coefficients, but the random forest does not reproduce an anchor-dominated pattern at all.
+
+The anchor ablation in notebook 06 fits this. Masking P2 and the final residue on the 9mer subset costs 0.024 AUC for logistic regression and 0.028 for the random forest, so most of the predictive signal survives removing the anchors. The CNN drops only 0.014, but see the reproducibility note below before reading much into that difference. My reading is that the encoding is mixing length effects into positional signal rather than that I have isolated TCR-contact signal. Centre-padding anchored on P2 and the C-terminal residue is the next thing to try.
+
+The ablation still needs control masks on equal numbers of non-anchor positions, so I can tell whether masking the anchors costs more than masking any two positions. Until then it shows information removal, not mechanism.
 
 ![Logistic regression coefficients by position and amino acid](outputs/lr_coefficient_heatmap.png)
 
@@ -112,54 +78,44 @@ Position 2 ranking third for logistic regression is consistent with P2 being a p
 
 ![Random forest importance by position and amino acid](outputs/rf_importance_heatmap.png)
 
-### V2 observation recovery and task definition (in progress, no new model)
+## V2: recovering provenance before picking a task
 
-V1 is frozen. The V2 workstream recovers full assay-level provenance before choosing a new prediction task.
+V1 is frozen. The V1 label is too loose to support a claim about generalisation, so rather than tune models on it I went back for the assay-level records.
 
-**Completed:**
-- Staged IEDB T-cell observation retrieval for all 54,448 valid 8|11-mer peptides in `audit/epitope_pool_8_11_preconflict.csv`: 157,300 observations, 0 unresolved IDs, merge validation passed (`audit/retrieval/full/merge_validation.json`)
-- Two reporting corrections: `WICLLQFAY` and `VQSAKYWNL` have no eligible human evidence under functional subsets; mixed records are tetramer/binding and cannot supply functional labels
-- Full task-feasibility inventory across predeclared endpoint intersections (`audit/retrieval/full/task_feasibility.json`)
-- Per-study tables and split diagnostics for ELISPOT and functional candidates (`per_study_*.csv`, `split_diagnostics.json`)
-- **Primary task predeclared** in `audit/V2_TASK_SPEC.md`, written before any V2 feature matrix, label column, or fit: given a human 8|11-mer with annotated class I restriction, predict a positive IFN-gamma ELISPOT response in a study and sequence neighborhood not used for training. Five decisions recorded with counts and rationale (host, restriction evidence, endpoint, mixed observations, confounded-study exclusion), computed by `scripts/v2_task_populations.py` into `audit/retrieval/full/v2_task_populations.json`
-- **Primary population:** 8,544 labeled peptides, positive fraction 0.485, 760 studies. Pooled functional response is kept as a predeclared secondary: it offers 77% more labeled peptides at a similar positive fraction, and was rejected because data volume does not establish construct validity
-- **Mixed observations are left unlabeled, not resolved.** No any-positive-wins rule, no majority vote. 1,101 mixed peptides are set aside against the 8,544 labeled, and that count is reported alongside every result
+I retrieved IEDB T-cell observations for all 54,448 valid 8 to 11mers in the pre-conflict pool, giving 157,300 observations with no unresolved IDs. Two of my earlier reportings were wrong and are corrected in the audit: `WICLLQFAY` and `VQSAKYWNL` have no eligible human evidence under the functional subsets, because their records are tetramer or binding assays that cannot supply a functional label.
 
-**Not yet decided:** fold assignment for the predeclared split, V2 feature matrix, V2 model. No V2 labels are written yet.
+The primary task is written down in `audit/V2_TASK_SPEC.md` before any V2 feature matrix or fit exists: given a human 8 to 11mer with annotated class I restriction, predict a positive IFN-gamma ELISPOT response in a study and sequence neighbourhood not seen in training. That leaves 8,544 labeled peptides at a positive fraction of 0.485 across 760 studies. Pooled functional response would give 77% more peptides at a similar balance, and I kept it as a secondary because more data does not buy construct validity.
 
-The V1 conflict-drop policy (drop any peptide appearing in both positive and negative exports) is documented in V1 but should not be applied as the V2 label rule. Labels should be derived from eligible observations for a named task.
+Mixed observations stay unlabeled. No any-positive-wins rule and no majority vote. That sets aside 1,101 peptides, and I report that count next to every result.
 
----
+Two things the split work turned up. One all-negative vaccinia study, reference 1001865, accounts for 52.7% of eligible ELISPOT observations and about 39% of baseline labeled peptides. All 5,636 of its peptides are negative, so holding it out gives a single-class test set with undefined AUC. It is excluded from the primary population and its effect is predeclared as an inclusion stress test instead. And random study sampling swings the test positive fraction from 0.139 to 0.651 at the same target size, so the split has to be stratified on study positive rate and fixed before the first fit.
 
-### Known limitations (priority for next work)
+No fold assignment, feature matrix or model exists for V2 yet, and no V2 labels are written.
 
-1. **Label definition & provenance.** *In progress (V2 workstream).* Full-pool IEDB T-cell observation recovery is complete (54,448 peptides, 157,300 assays). Staged retrieval with per-query completeness checks, raw JSON, and append-only history is documented in `audit/RETRIEVAL_SPEC.md`. Feasibility inventory across candidate endpoint intersections is in `audit/retrieval/full/task_feasibility.json`. Primary prediction claim (host, MHC class, endpoint, mixed-label rule) is **predeclared** in `audit/V2_TASK_SPEC.md`: human, annotated class I, IFN-gamma ELISPOT, mixed observations left unlabeled and counted.
-2. **Evaluation design.** *In progress (V2 workstream).* Study concentration analysis and sequence-separation diagnostics are done (`audit/retrieval/full/split_diagnostics.json`, `per_study_*.csv`). One all-negative vaccinia study (reference 1001865) accounts for 52.7% of eligible ELISPOT observations and ~39% of baseline labeled peptides; it is excluded from the primary population, and its effect is predeclared as an **inclusion** stress test rather than a hold-out, because all 5,636 of its peptides are negative and a single-class test set gives an undefined ROC-AUC and average precision. The split rule is predeclared as jointly study-separated and sequence-separated. Hamming ≤1 sequence groups are computed; largest group is 20 peptides. **No fold assignment has been adopted:** random study sampling reaches test positive fractions from 0.139 to 0.651 at the same target size, so the split must be stratified on study positive rate and fixed before the first fit.
-3. **Anchor ablation (notebook 06).** *Partially done.* Ablation ran on the 9-mer subset only (20,690 train / 5,166 test), avoiding the right-padding ambiguity by fixing PΩ at index 8. Masking P2 and PΩ costs 0.024 to 0.028 AUC across all three models (LR 0.637 to 0.612, RF 0.673 to 0.644, CNN 0.637 to 0.613). The drop is consistent but modest, so most predictive signal survives anchor removal. **Still missing:** control masks (equal-count non-anchor positions) and simple baselines to establish whether the drop exceeds what masking any two positions would cost. Interpret as information removal, not proof of MHC mechanism.  
-4. **Encoding:** compare right-padding vs terminally aligned padding; report metrics by length.  
-5. **RF regularization / weighting / calibration:** tune on validation folds; treat impurity importances as training diagnostics, not biology.
+## Known limitations
 
-A larger neural net / transformer is **not** the priority.
+The V1 label definition and the V1 evaluation design are the two real problems, and the V2 workstream above exists to fix them. Beyond those:
 
-### Project structure
+- The encoding needs right-padding compared against terminally aligned padding, with metrics broken out by length.
+- The random forest needs regularisation, weighting and calibration tuned on validation folds. Impurity importances are a training diagnostic; validation permutation importance over whole position blocks would be better.
+- The anchor ablation needs the control masks described above, plus a length-only baseline.
+
+The CNN is not reproducible run to run. `tf.random.set_seed` is called, but re-executing the notebooks moves its test AUC by about 0.003 and its anchor-ablation delta from 0.024 to 0.014, while logistic regression and random forest reproduce to four decimals. TensorFlow needs more than a seed for determinism, and until I pin it the CNN numbers should be read as one draw rather than a fixed result. Any comparison that turns on a difference smaller than about 0.01 AUC is not safe to make with the CNN.
+
+A transformer is not the priority. The encoding and the label are.
+
+## Layout
 
 ```
-tcell-epitope/
-├── data/processed/          # combined_raw, combined_cleaned, features.npz
-├── src/                     # fix_headers, prepare_data, clean_data (V1)
-├── scripts/                 # iedb_annotate, iedb_pool_retrieve, task_feasibility,
-│                            #   validate_merged_retrieval, per_study_table,
-│                            #   split_diagnostics, similarity_audit,
-│                            #   v2_task_populations, …
-├── audit/                   # staged retrieval outputs, feasibility inventory,
-│                            #   epitope pool, RETRIEVAL_SPEC.md,
-│                            #   V2_TASK_SPEC.md
-├── notebooks/               # 01 EDA → 06 anchor ablation
-├── outputs/                 # figures (+ models/, regeneratable)
-└── requirements.txt
+data/processed/   combined_raw, combined_cleaned, features.npz
+src/              V1 data preparation
+scripts/          IEDB retrieval, feasibility, split diagnostics, audits
+audit/            retrieval outputs, epitope pool, RETRIEVAL_SPEC, V2_TASK_SPEC
+notebooks/        01 EDA through 06 anchor ablation
+outputs/          figures and saved models
 ```
 
-### References
+## References
 
 [1] Cano RLE, Lopera HDE. Introduction to T and B lymphocytes. In: Anaya JM et al., eds. *Autoimmunity: From Bench to Bedside*. El Rosario University Press; 2013. https://www.ncbi.nlm.nih.gov/books/NBK459471/
 
@@ -167,4 +123,4 @@ tcell-epitope/
 
 [3] Alberts B et al. *Molecular Biology of the Cell.* 4th ed. Garland Science; 2002. T Cells and MHC Proteins. https://www.ncbi.nlm.nih.gov/books/NBK26926/
 
-**Methods literature informing next steps (not direct AUC comparators):** Calis et al. 2013 (PLOS Comp Biol); PRIME / PRIME2.0; TRAP (Genome Medicine 2023); leakage-aware IEDB evaluation work; MUNIS (Nat Mach Intell 2025). Endpoints and splits differ across papers, so do not compare headline AUCs directly.
+Methods papers I have been reading for the V2 design, not AUC comparators, since endpoints and splits differ: Calis et al. 2013 (PLOS Comp Biol); PRIME and PRIME2.0; TRAP (Genome Medicine 2023); Montefusco-Pereira 2026 on leakage-safe IEDB evaluation; MUNIS (Nat Mach Intell 2025).
