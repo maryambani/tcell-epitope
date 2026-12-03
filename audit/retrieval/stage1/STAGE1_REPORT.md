@@ -172,7 +172,7 @@ Example of within-recorded-context disagreement: `HYINMSLPI` has one `Positive-L
 | Sampled peptides that appear in more than one reference | 71 |
 | Max sampled peptides in one reference | 18 |
 
-This is recoverable provenance among 240 peptides. It is not 748 independent evaluation cohorts, and it is not a full-pool connectivity matrix.
+These counts describe the references linked to the 240 sampled peptides. Several peptides occur in multiple references. Establishing independent evaluation cohorts would require checking those links across the full pool.
 
 Held-out study outcomes must not leak into training labels through peptide-level aggregation. A peptide in several studies cannot be assigned to whichever study appears first. Those rules are **not** chosen here.
 

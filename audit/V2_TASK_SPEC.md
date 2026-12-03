@@ -36,7 +36,7 @@ Consequence to keep visible: the primary task is **not** allele-specific. It is 
 
 ### Rationale
 
-Feedback on the draft favored ELISPOT because it uses a single readout. The pooled assays measure different cell behaviors at different sensitivities, so the meaning of a positive result depends on which assay was run.
+ELISPOT gives the primary task a single readout. The pooled assays measure different cell behaviors at different sensitivities, so the meaning of a positive result depends on which assay was run.
 
 ### What pooled functional offers, and why it is still the secondary
 
@@ -123,7 +123,7 @@ Variant A is still worth computing and reporting: it is the more generous popula
 
 ### Predeclared stress test for study 1001865
 
-The original suggestion was to use study 1001865 as the test set. All 5,636 peptides in it are labeled `negative_only` (0 positive, 0 mixed). ROC-AUC is undefined on a single class, and there are no positive examples to evaluate with average precision.
+Using study 1001865 as the test set would leave all 5,636 test peptides labeled `negative_only` (0 positive, 0 mixed). ROC-AUC is undefined on a single class, and there are no positive examples to evaluate with average precision.
 
 The predeclared comparison varies whether the training data include study 1001865. Both fits use the same Variant B test set.
 
@@ -282,11 +282,9 @@ No single remaining study dominates the way 1001865 did. Concentration is reduce
 | Both study-exclusive and sequence-singleton | 13,151 (82.55%) |
 | Positive fraction of that subset | 0.3956 |
 
-### How settled this is
+### Sensitivity to the population definition
 
-The population is defined; it is not settled in the sense of being a stable biological sample. Three things remain genuinely uncertain and are not resolved by picking a definition:
-
-1. The positive fraction of the primary population (0.4849) is an artifact of which studies survive filtering, not a prevalence estimate. A different coherent endpoint choice moves it by 0.02 to 0.19.
+1. The positive fraction of 0.4849 describes the studies that pass the primary filters. Changing the endpoint moves it by 0.02 to 0.19. Estimating population prevalence would require a representative sample.
 2. Concentration is reduced but not low. 29.0% of Variant A labeled peptides come from 10 studies, and several of those are large low-positive screens of the same general kind as 1001865. The confound is a gradient, and 1001865 is where the gradient was steep enough to act on.
 3. Why current IEDB evidence disagrees with 2025-11-03 query membership is still unresolved. These counts are current-IEDB counts and would shift on a re-pull.
 
@@ -333,20 +331,19 @@ Two consequences, both binding:
 1. **The test set must be constructed deliberately, stratified on study positive rate.** Not sampled randomly and not reported as a random split.
 2. **That construction must be fixed and written down before any model is fit.** A split chosen after seeing model scores, or reseeded until it looks reasonable, is score selection by another name, and the 0.139 to 0.651 range is exactly how much score a reseed can buy.
 
-### Not adopted here
+### Fold assignment
 
-**This document adopts no specific fold assignment.** No study is named as held out, no component is assigned, no seed is declared final. The split rule is predeclared; the split itself is the next artifact, and it is listed below as outstanding.
+The split rule is predeclared. Selecting a seed and assigning studies and sequence groups to folds remain open.
 
 ---
 
-## What this document does not claim
+## Scope and limitations
 
-1. **Not a census of current IEDB.** The collection is the historical 54,448-peptide pool from `epitope_pool_8_11_preconflict.csv`, queried against current IEDB at retrieval time. Completeness is completeness for that defined collection only.
-2. **No claim about peptides never in the 2025-11-03 export lists.** Nothing here measures or predicts performance on sequences outside the pool.
-3. **Negative does not mean "cannot elicit a response."** A negative label means the eligible observations in this subset were negative. It is not a claim that the peptide cannot elicit a response in another host, another HLA context, another assay, or another experimental protocol.
-4. **No resolution of the IEDB disagreement.** Why current IEDB evidence disagrees with 2025-11-03 query membership remains unresolved among database change, annotation change, and export difference. No choice above depends on resolving it, and no result below should be read as having resolved it.
-5. **No allele-level claim.** See Decision 2: alleles are unnormalized and serotypes unmapped, so the task is class I, not per-allele.
-6. **No mechanism claim.** See the anchor ablation item below.
+- Retrieval covered the 54,448 peptides in `epitope_pool_8_11_preconflict.csv` against IEDB at the time of the query. Performance on peptides outside the November 3, 2025 exports remains unmeasured.
+- A negative label describes the eligible observations in this subset. The outcome could differ under another host, HLA context, assay, or protocol.
+- The retrieved records sometimes disagree with the original export membership. Database changes, annotation changes, and differences between exports remain possible explanations. The population rules above apply regardless of the cause.
+- The task covers class I collectively. Allele strings are unnormalized and serotypes are unmapped (Decision 2).
+- Interpreting the ablation as evidence for a mechanism would require the controls described below.
 
 ---
 

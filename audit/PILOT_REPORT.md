@@ -1,8 +1,6 @@
 # Metadata-recovery pilot and V1 follow-ups
 
-This is the next deliverable: **not a new model**. V1 files were not overwritten.
-
-Retrieval date: **2026-11-07**. These assay records are the **current** IEDB, not a reconstruction of the 2025-11-03 export. Original query membership is stored separately.
+This pilot checks how many peptides from the V1 exports can be linked to assay records. The records reflect IEDB on November 7, 2026. The November 3, 2025 export membership is stored separately.
 
 ---
 
@@ -25,7 +23,7 @@ See `audit/v1/V1_BENCHMARK.md`.
 | Of those, conflicts | **6,846** | |
 | Of those, V1-retained (modeling set) | **47,602** | |
 
-26,504 is not the valid-AA 8–11 conflict count. Use the table above.
+Restricting the count to valid 8–11-residue peptides leaves 6,846 with conflicting labels.
 
 ---
 
@@ -41,7 +39,7 @@ Missing assay columns do **not** prove that binding-only or elution-only records
 
 ## 4. Source field (corrected)
 
-V1 `source=IEDB` after cleaning is **which duplicate was kept**, not exclusive membership.
+After deduplication, `source=IEDB` identifies the row V1 kept. The same peptide can also appear in CEDAR.
 
 In the 8–11 pre-conflict pool:
 
@@ -84,7 +82,7 @@ Artifacts: `metadata_pilot_observations.csv`, `metadata_pilot_link_status.csv`, 
 
 ---
 
-## 7. Similarity audit (full V1 test set, not a cutoff choice)
+## 7. Similarity across the V1 training and test sets
 
 Quickcheck 8.1% was a **1,500-peptide subsample** (`numpy default_rng(42)`). Full test (**n = 9,521**):
 
@@ -100,7 +98,7 @@ Quickcheck 8.1% was a **1,500-peptide subsample** (`numpy default_rng(42)`). Ful
 
 Same-length Hamming misses length variants. Substring relationships are common. Chaining Hamming≤1 does **not** produce a single giant component, but a grouping rule is **not** selected here.
 
-Keep the random split as a **reference**. A similarity-separated evaluation would answer a different question, not “correct” V1 AUC.
+The random split provides the V1 reference score. A split that groups similar sequences would measure performance on more distant test examples.
 
 Files: `similarity_summary.json`, `similarity_nearest_train.csv`.
 

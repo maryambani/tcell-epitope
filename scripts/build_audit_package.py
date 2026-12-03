@@ -1,7 +1,6 @@
-"""Build reviewer audit package artifacts under audit/.
+"""Build the V1 audit tables under audit/ using csv and NumPy.
 
-Uses csv + numpy only (avoids pandas/TF sandbox crashes). Run predictions
-separately if models need TensorFlow.
+Run model predictions separately when they require TensorFlow.
 """
 from __future__ import annotations
 
